@@ -226,6 +226,9 @@ def make_handler(root, password):
             if full is None:
                 self.send_error(404)
                 return
+            length = int(self.headers.get('Content-Length', 0) or 0)
+            if length:
+                self.rfile.read(length)
             href = self.path.split('?')[0]
             body = ('<?xml version="1.0" encoding="utf-8"?>'
                     '<D:multistatus xmlns:D="DAV:">'
@@ -295,6 +298,13 @@ def make_handler(root, password):
 
         def do_LOCK(self):
             full = self.safe_path(self.path)
+            # 关键修复：必须先把客户端发来的 lockinfo 请求体（XML）读掉，
+            # 哪怕我们根本不关心里面的内容。否则这段数据会滞留在连接缓冲区里，
+            # 和下一个请求的数据粘在一起，导致下一个请求被解析成乱码（Bad request version），
+            # 这正是"保存时偶发失败"的根本原因。
+            length = int(self.headers.get('Content-Length', 0) or 0)
+            if length:
+                self.rfile.read(length)
             if full is None:
                 self.send_error(404)
                 return
